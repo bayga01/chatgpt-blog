@@ -21,39 +21,50 @@
         .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
     }
 
-    // ===== 自定义选色弹窗：返回 Promise，选中后 resolve({color, bold})，取消 resolve(null) =====
+    // ===== 自定义选色弹窗：返回 Promise =====
+    // 新增文字：resolve({color, bold})；编辑已有文字：可改色 / 切换加粗 / 恢复默认黑字；取消 resolve(null)
     // 说明：行内颜色文字是一个整体，不能再被工具栏单独加粗，所以把「加粗」放进弹窗一次设置。
-    function cmsPickColor() {
+    var CMS_COLOR_DEFAULT = '#1f2937';
+    function cmsPickColor(opts) {
+      opts = opts || {};
+      var editing = !!opts.editing;
+      var curColor = opts.color || CMS_COLOR_DEFAULT;
+      var curBold = !!opts.bold;
       return new Promise(function (resolve) {
         var palette = [
           { name: '红', value: '#e11d48' }, { name: '橙', value: '#ea580c' },
           { name: '金', value: '#d97706' }, { name: '绿', value: '#16a34a' },
           { name: '青', value: '#0891b2' }, { name: '蓝', value: '#2563eb' },
-          { name: '紫', value: '#7c3aed' }, { name: '黑', value: '#1f2937' }
+          { name: '紫', value: '#7c3aed' }, { name: '黑（默认）', value: CMS_COLOR_DEFAULT }
         ];
         var overlay = document.createElement('div');
         overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;font-family:-apple-system,"Segoe UI",sans-serif;';
         var box = document.createElement('div');
         box.style.cssText = 'background:#fff;border-radius:14px;padding:26px 26px 20px;box-shadow:0 24px 60px rgba(0,0,0,.35);width:340px;max-width:90vw;';
         box.innerHTML =
-          '<div style="font-size:17px;font-weight:800;color:#111827;margin-bottom:4px">🎨 选择文字颜色</div>' +
-          '<div style="font-size:13px;color:#6b7280;margin-bottom:20px">已选中文字，点一个颜色即可</div>' +
+          '<div style="font-size:17px;font-weight:800;color:#111827;margin-bottom:4px">' + (editing ? '✏️ 修改文字颜色' : '🎨 选择文字颜色') + '</div>' +
+          '<div style="font-size:13px;color:#6b7280;margin-bottom:20px">' + (editing ? '点颜色改色，或点「恢复默认」还原成普通黑字' : '已选中文字，点一个颜色即可') + '</div>' +
           '<div id="cms-color-grid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px"></div>' +
           '<label style="display:flex;align-items:center;gap:8px;margin-top:18px;font-size:14px;color:#374151;cursor:pointer;user-select:none">' +
             '<input type="checkbox" id="cms-color-bold" style="width:16px;height:16px;cursor:pointer">同时加粗（想要又红又粗就勾上）</label>' +
-          '<div style="margin-top:20px;text-align:right"><button id="cms-color-cancel" style="padding:8px 18px;border:none;background:#f3f4f6;color:#374151;border-radius:8px;cursor:pointer;font-size:14px">取消</button></div>';
+          '<div style="margin-top:20px;display:flex;gap:10px;align-items:center">' +
+            (editing ? '<button id="cms-color-reset" style="padding:8px 14px;border:none;background:#fef2f2;color:#b91c1c;border-radius:8px;cursor:pointer;font-size:14px">恢复默认</button>' : '') +
+            '<button id="cms-color-cancel" style="padding:8px 18px;border:none;background:#f3f4f6;color:#374151;border-radius:8px;cursor:pointer;font-size:14px;margin-left:auto">取消</button>' +
+          '</div>';
         overlay.appendChild(box);
         document.body.appendChild(overlay);
 
         function cleanup() { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); }
         var grid = box.querySelector('#cms-color-grid');
         var boldBox = box.querySelector('#cms-color-bold');
+        if (boldBox) boldBox.checked = curBold;
         palette.forEach(function (c) {
           var btn = document.createElement('button');
           btn.type = 'button';
           btn.title = c.name;
           btn.textContent = c.name;
-          btn.style.cssText = 'height:46px;border:2px solid ' + c.value + ';background:' + c.value + ';color:#fff;font-weight:700;font-size:14px;border-radius:9px;cursor:pointer;transition:transform .15s';
+          var isCur = String(curColor).toLowerCase() === String(c.value).toLowerCase();
+          btn.style.cssText = 'height:46px;border:' + (isCur ? '3px solid #111827' : '2px solid ' + c.value) + ';background:' + c.value + ';color:#fff;font-weight:700;font-size:13px;border-radius:9px;cursor:pointer;transition:transform .15s';
           btn.onmouseenter = function () { btn.style.transform = 'scale(1.06)'; };
           btn.onmouseleave = function () { btn.style.transform = 'scale(1)'; };
           btn.onclick = function () {
@@ -62,6 +73,10 @@
           };
           grid.appendChild(btn);
         });
+        var resetBtn = box.querySelector('#cms-color-reset');
+        if (resetBtn) resetBtn.onclick = function () {
+          cleanup(); resolve({ color: CMS_COLOR_DEFAULT, bold: false, reset: true });
+        };
         box.querySelector('#cms-color-cancel').onclick = function () { cleanup(); resolve(null); };
         overlay.onclick = function (e) { if (e.target === overlay) { cleanup(); resolve(null); } };
       });
@@ -74,9 +89,10 @@
         label: '🎨 文字颜色',
         icon: 'paint-brush',
         type: 'inline',
-        // 行内 pattern：匹配带可选加粗的 span，兼容旧格式（无 font-weight）
+        // 行内 pattern：用 [^<]*? 只在同一行内匹配，禁止跨行，避免吞掉换行导致光标跳到下一行
+        // 匹配带可选加粗的 span，兼容旧格式（无 font-weight）
         // match[1]=颜色, match[2]=加粗标志或 undefined, match[3]=文字
-        pattern: /<span class="cms-color" style="color:([^;"<]+);(font-weight:800;)?">([\s\S]*?)<\/span>/,
+        pattern: /<span class="cms-color" style="color:([^;"<]+);(font-weight:800;)?">([^<]*?)<\/span>/,
         fromInline: function (match) {
           return {
             text: cmsUnescapeHtml(match[3] || ''),
@@ -109,6 +125,14 @@
           return cmsPickColor().then(function (res) {
             if (!res) return null;
             return { text: text, color: res.color, bold: res.bold };
+          });
+        },
+        // 点击已上色的文字：重新弹出选色框，可改色 / 切换加粗 / 恢复默认黑字
+        onEdit: function (ctx) {
+          var data = (ctx && ctx.data) || {};
+          return cmsPickColor({ color: data.color, bold: data.bold, editing: true }).then(function (res) {
+            if (!res) return null; // 取消：保持原样
+            return { text: data.text, color: res.color, bold: res.bold };
           });
         }
       });
