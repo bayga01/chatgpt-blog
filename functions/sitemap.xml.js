@@ -30,7 +30,7 @@ function buildXml(posts) {
   (Array.isArray(posts) ? posts : []).forEach(function (p) {
     if (!p || !p.slug) return;
     body += urlEntry(
-      BASE + '/post.html?slug=' + encodeURIComponent(p.slug),
+      BASE + '/post?slug=' + encodeURIComponent(p.slug),
       p.date || null,
       'monthly',
       '0.8'
