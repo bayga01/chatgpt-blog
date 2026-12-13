@@ -354,10 +354,10 @@ body.menu-open .hamburger span:nth-child(3) { transform: translateY(-6px) rotate
   border-radius: 14px;
   margin-bottom: 14px;
 }
-.promo-slide .promo-text { margin: 0; min-height: 5.6em; }
+.promo-slide .promo-text { margin: 0; min-height: 3.9em; }
 /* 小圆点指示器 */
 .promo-dots {
-  display: flex; justify-content: center; gap: 8px; margin-top: 14px;
+  display: flex; justify-content: center; gap: 8px; margin-top: 10px;
 }
 .promo-dots button {
   width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%;
