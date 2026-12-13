@@ -227,7 +227,8 @@ body.menu-open .hamburger span:nth-child(3) { transform: translateY(-6px) rotate
 .btn-ghost:hover { background: var(--color-surface-2); }
 
 /* Hero 装饰卡片 */
-.hero-visual { position: relative; }
+/* min-width:0 防止 grid 子项被轮播内容撑开、在手机上溢出屏幕 */
+.hero-visual { position: relative; min-width: 0; }
 .glass-card {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -332,10 +333,48 @@ body.menu-open .hamburger span:nth-child(3) { transform: translateY(-6px) rotate
   100% { background-position: 200% center; }
 }
 
+/* ---------- 推广卡片图文轮播 ---------- */
+/* 视口裁住三屏，track 横向平移切换；图片裁切去掉右下角水印 */
+.promo-carousel { overflow: hidden; margin: 0 0 18px; width: 100%; min-width: 0; }
+.promo-track {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+  transition: transform .6s cubic-bezier(.4, 0, .2, 1);
+  will-change: transform;
+}
+/* 三屏等高：文字区固定高度，切换时卡片不跳动 */
+.promo-slide { flex: 0 0 100%; min-width: 0; display: flex; flex-direction: column; }
+.promo-slide-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 8;          /* 比原图更扁，裁掉底部边缘的水印区 */
+  object-fit: cover;
+  object-position: center 42%;   /* 视觉重心略上移 */
+  border-radius: 14px;
+  margin-bottom: 14px;
+}
+.promo-slide .promo-text { margin: 0; min-height: 5.6em; }
+/* 小圆点指示器 */
+.promo-dots {
+  display: flex; justify-content: center; gap: 8px; margin-top: 14px;
+}
+.promo-dots button {
+  width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--color-border); cursor: pointer;
+  transition: width .3s ease, background .3s ease;
+}
+.promo-dots button.active {
+  width: 22px; border-radius: 5px;
+  background: linear-gradient(90deg, #8b5cf6, #12b8c8);
+}
+
 /* 尊重系统「减少动态效果」设置 */
 @media (prefers-reduced-motion: reduce) {
   .promo-btn, .promo-btn svg { animation: none; }
   .promo-btn::after { display: none; }
+  .promo-track { transition: none; }
+  .chat-head .dot { animation: none; }
 }
 
 /* ---------- 统计条 ---------- */

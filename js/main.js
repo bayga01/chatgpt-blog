@@ -704,6 +704,80 @@
     });
   }
 
+  /* ============================================================
+     推广卡片图文轮播（仅首页）
+     - 4.5 秒自动切换，鼠标悬停暂停，页面隐藏时暂停省资源
+     - 小圆点可点击跳转；支持左右触摸滑动
+     - 只轮播图片+文案，底部「免费体验」按钮固定不动
+     ============================================================ */
+  function setupPromoCarousel() {
+    var root = document.getElementById("promoCarousel");
+    var track = document.getElementById("promoTrack");
+    var dotsBox = document.getElementById("promoDots");
+    if (!root || !track || !dotsBox) return;
+
+    var slides = track.querySelectorAll(".promo-slide");
+    var total = slides.length;
+    if (!total) return;
+    var index = 0;
+    var timer = null;
+    var INTERVAL = 4500;
+
+    // 生成圆点
+    for (var i = 0; i < total; i++) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-label", "切换到第 " + (i + 1) + " 条");
+      b.addEventListener("click", (function (n) {
+        return function () { go(n); restart(); };
+      })(i));
+      dotsBox.appendChild(b);
+    }
+    var dots = dotsBox.querySelectorAll("button");
+
+    function go(n) {
+      index = (n + total) % total;
+      track.style.transform = "translateX(-" + (index * 100) + "%)";
+      for (var i = 0; i < dots.length; i++) {
+        dots[i].classList.toggle("active", i === index);
+        dots[i].setAttribute("aria-selected", i === index ? "true" : "false");
+      }
+    }
+    function next() { go(index + 1); }
+    function start() {
+      if (timer) return;
+      timer = setInterval(next, INTERVAL);
+    }
+    function stop() { if (timer) { clearInterval(timer); timer = null; } }
+    function restart() { stop(); start(); }
+
+    // 悬停暂停，离开继续
+    root.addEventListener("mouseenter", stop);
+    root.addEventListener("mouseleave", start);
+    // 页面隐藏时暂停，回来继续
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) stop(); else start();
+    });
+
+    // 触摸滑动切换
+    var startX = null;
+    root.addEventListener("touchstart", function (e) {
+      startX = e.touches[0].clientX;
+    }, { passive: true });
+    root.addEventListener("touchend", function (e) {
+      if (startX === null) return;
+      var dx = e.changedTouches[0].clientX - startX;
+      if (Math.abs(dx) > 40) { go(index + (dx < 0 ? 1 : -1)); restart(); }
+      startX = null;
+    }, { passive: true });
+
+    // 尊重减少动画偏好：不自动播放，仅手动切换
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    go(0);
+    if (!reduce) start();
+  }
+
   /* ---------- 回到顶部：全站通用（首页 + 文章页） ---------- */
   function setupToTop() {
     // 已存在则不重复创建，避免脚本被引入两次时出现两个按钮
@@ -755,6 +829,7 @@
     setupCounters();
     renderHome();   // 首页：精选 + 分页列表（非首页时内部元素为空，自动跳过）
     renderPost();   // 详情页：正文 + 目录 + 相关阅读
+    setupPromoCarousel();  // 推广卡片图文轮播（仅首页有该元素，其他页自动跳过）
     setupToTop();   // 回到顶部按钮：所有页面通用
     setupOnlineVisitors(); // 实时在线人数：全站页面上报心跳，仅首页显示人数
   });
