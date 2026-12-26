@@ -1,0 +1,95 @@
+# 后台 Decap CMS 发布新文章后，自动把新增文章 URL 推送给百度搜索资源平台
+# 触发条件：main 分支上 data/posts.json 发生变化（即后台保存了文章）
+# 安全说明：百度 token 仅从 GitHub Secrets 读取，不写入仓库文件、不进入网站前端
+name: 百度新文章自动推送
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'data/posts.json'
+
+jobs:
+  push-baidu:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: 拉取代码（含上一次提交，用于对比新增文章）
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: 仅推送新增文章 URL 到百度 API
+        env:
+          BAIDU_TOKEN: ${{ secrets.BAIDU_PUSH_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess, sys, time, urllib.request, urllib.error
+
+          SITE = 'https://dianlijuhe.com'
+          TOKEN = os.environ.get('BAIDU_TOKEN', '').strip()
+
+          def read_slugs(ref):
+              """读取指定提交中的文章 slug 集合"""
+              try:
+                  raw = subprocess.check_output(
+                      ['git', 'show', f'{ref}:data/posts.json'],
+                      text=True, stderr=subprocess.DEVNULL
+                  )
+                  data = json.loads(raw)
+                  posts = data.get('posts', data) if isinstance(data, dict) else data
+                  return {p.get('slug') for p in posts if isinstance(p, dict) and p.get('slug')}
+              except Exception:
+                  return None
+
+          # 首次提交或拿不到上一版时直接跳过，避免误把全站旧链接推完浪费每日配额
+          old = read_slugs('HEAD^')
+          new = read_slugs('HEAD')
+          if old is None or new is None:
+              print('SKIP: 无法读取前后两版文章列表')
+              sys.exit(0)
+
+          added = sorted(new - old)
+          if not added:
+              print('SKIP: 本次没有新增文章')
+              sys.exit(0)
+
+          if not TOKEN:
+              print('SKIP: 未配置 BAIDU_TOKEN')
+              sys.exit(0)
+
+          urls = '\n'.join(f'{SITE}/post?slug={slug}' for slug in added)
+          print(f'新增文章 {len(added)} 篇，准备推送')
+
+          # site 参数兼容百度站长平台两种验证形式（带/不带协议）
+          for site_param in [SITE, 'dianlijuhe.com']:
+              ok = False
+              for attempt in range(1, 3):
+                  endpoint = f'http://data.zz.baidu.com/urls?site={site_param}&token={TOKEN}'
+                  req = urllib.request.Request(
+                      endpoint,
+                      data=urls.encode('utf-8'),
+                      headers={'Content-Type': 'text/plain'}
+                  )
+                  try:
+                      with urllib.request.urlopen(req, timeout=20) as resp:
+                          body = resp.read().decode('utf-8', 'replace')
+                          print('PUSH_OK:', body)
+                          ok = True
+                          break
+                  except urllib.error.HTTPError as e:
+                      body = e.read().decode('utf-8', 'replace')
+                      print(f'PUSH_FAIL (site={site_param}, attempt={attempt}, HTTP {e.code}): {body}')
+                      # 400 site error 说明该 site 参数形式不对，换下一种，不必重试
+                      if e.code == 400 and 'site error' in body:
+                          break
+                  except Exception as e:
+                      print(f'PUSH_RETRY (site={site_param}, attempt={attempt}): {type(e).__name__}')
+                  time.sleep(2)
+              if ok:
+                  sys.exit(0)
+
+          # 推送失败只记日志，不影响网站部署和发文流程
+          print('PUSH_DONE: 百度接口暂不可用，本次未推送成功（不影响网站运行）')
+          PY
