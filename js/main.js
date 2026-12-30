@@ -73,7 +73,8 @@
   function loadPosts(done) {
     // 若环境支持 fetch，优先读取外部 JSON（线上 Cloudflare Pages 走这里）
     if (window.fetch && location.protocol !== "file:") {
-      window.fetch("data/posts.json", { cache: "no-cache" })
+      // 遵循 _headers 的 Cache-Control（边缘缓存 60 秒），不再强制绕过缓存回源
+      window.fetch("data/posts.json")
         .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
         .then(function (json) { window.POSTS = toMap(json); done(); })
         .catch(function () {
@@ -430,10 +431,22 @@
         .catch(function () {});
     }
 
-    ping();                       // 首次进入立即上报
-    refresh();                    // 立即显示一次
-    setInterval(ping, 60000);     // 每 60 秒心跳保活（服务端在线窗口设为 150 秒）
-    if (el) setInterval(refresh, 30000); // 首页每 30 秒刷新显示
+    // 首屏阶段不与图片、文章数据争抢连接：等 load 后启动，最多等 1.5 秒兜底
+    var started = false;
+    function startOnline() {
+      if (started) return;
+      started = true;
+      ping();                       // 首次进入上报
+      refresh();                    // 显示一次
+      setInterval(ping, 60000);     // 每 60 秒心跳保活（服务端在线窗口设为 150 秒）
+      if (el) setInterval(refresh, 30000); // 首页每 30 秒刷新显示
+    }
+    if (document.readyState === "complete") {
+      startOnline();
+    } else {
+      window.addEventListener("load", startOnline, { once: true });
+      setTimeout(startOnline, 1500); // 图片较多时不等 load，保证统计按时上报
+    }
 
     // 页面隐藏/关闭时通知离线（best-effort，服务端超时兜底）
     function leave() {

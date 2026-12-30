@@ -1,0 +1,13 @@
+# 静态资源：保留 4 小时浏览器缓存，去掉阻塞式 must-revalidate 回源校验；
+# 过期后通过 stale-while-revalidate 后台刷新，不阻塞页面首屏。
+/css/*
+  Cache-Control: public, max-age=14400, stale-while-revalidate=86400
+/js/*
+  Cache-Control: public, max-age=14400, stale-while-revalidate=86400
+/images/*
+  Cache-Control: public, max-age=14400, stale-while-revalidate=86400
+
+# 文章数据：边缘缓存 60 秒，避免每次打开文章页都回源拉取整份 posts.json；
+# 后台发布新文章后执行一次 Purge Everything 即可立即生效。
+/data/posts.json
+  Cache-Control: public, max-age=60, stale-while-revalidate=300

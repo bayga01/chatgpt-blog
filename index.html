@@ -35,15 +35,14 @@
   <meta name="sogou_site_verification" content="ujRhp3OrXS" />
   <meta name="bytedance-verification-code" content="QwmTjgy+bX4zEQ5Vs+G5" />
   <meta name="msvalidate.01" content="5267917CD94BFA09D729951EBC52A244" />
-  <!-- 百度统计 -->
+  <!-- 百度统计：延后到首屏 load 后加载，不与正文资源争抢连接 -->
   <script>
-  var _hmt = _hmt || [];
-  (function() {
+  window.addEventListener("load", function () {
     var hm = document.createElement("script");
     hm.src = "https://hm.baidu.com/hm.js?e3dcf7af500380cb2839109da16ab50c";
     var s = document.getElementsByTagName("script")[0];
     s.parentNode.insertBefore(hm, s);
-  })();
+  }, { once: true });
   </script>
 </head>
 <body>
