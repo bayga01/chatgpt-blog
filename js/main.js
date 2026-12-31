@@ -196,13 +196,22 @@
   function getPageSize() { return window.innerWidth <= 640 ? 7 : 12; }
   var state = { filter: "all", search: "", page: 1 };
 
-  // 所有勾选了「首页精选」的文章（最多取 6 篇）
+  // 「本周精选」= 手动勾选的精选 + 最新发布的 3 篇（自动纳入，最多 6 篇）
   // 按后台发布顺序倒序：数据源里越靠后 = 越新发布的文章，倒序后最新发布的自动排第一个。
   // 用发布顺序而非「发布日期」，避免漏填/填错日期时新文章排到后面去。
   function getFeaturedKeys() {
     if (!window.POSTS) return [];
-    var keys = Object.keys(window.POSTS).filter(function (k) { return window.POSTS[k].featured; });
-    keys.reverse();
+    var all = Object.keys(window.POSTS);
+    var featured = all.filter(function (k) { return window.POSTS[k].featured; });
+    var newest = all.slice(-3); // 最近发布的 3 篇，发文后无需手动勾选即可进精选
+    var seen = {};
+    var keys = [];
+    all.slice().reverse().forEach(function (k) {
+      if ((featured.indexOf(k) !== -1 || newest.indexOf(k) !== -1) && !seen[k]) {
+        seen[k] = true;
+        keys.push(k);
+      }
+    });
     return keys.slice(0, 6);
   }
 
